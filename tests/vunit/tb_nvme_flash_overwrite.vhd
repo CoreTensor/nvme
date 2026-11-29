@@ -121,7 +121,7 @@ begin
 
     -- DUT
     u_dut : entity work.nvme_top
-        generic map (MEDIA_SECTORS => 2048)
+        generic map (MEDIA_SECTORS => 512)
         port map (
             clk => clk, rst => rst,
             cfg_addr => cfg_addr, cfg_wdata => cfg_wdata, cfg_wen => cfg_wen,
