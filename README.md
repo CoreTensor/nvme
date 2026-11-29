@@ -78,6 +78,7 @@ subsystem (driver model, flash E2E, overwrite, compliance). Skip lists:
 - Simulation (GHDL): 24/24 pass.
 - FPGA: ECP5-5G EVN harnesses with the board's SPI NOR flash as media.
 - Not silicon-validated.
+- Known bugs: [BUGS.md](BUGS.md).
 
 ## License
 
