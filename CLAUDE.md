@@ -7,7 +7,7 @@ SPDX-License-Identifier: CERN-OHL-S-2.0
 
 ## Project Overview
 
-nvme: NVMe 1.3c controller (registers, queues, PRP walker, NPP RV32I admin processor, media adapter) on the flash subsystem. See README.md and docs/architecture.md.
+nvme: NVMe 1.3c controller (registers, queues, PRP walker, NPP RV32I admin processor, media adapter) on the flash subsystem. See README.md and DESIGN.md.
 
 **Language constraint:** VHDL-2008 only (Verilog only for ECP5 PLL wrappers).
 

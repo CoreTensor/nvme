@@ -12,7 +12,7 @@ an embedded RV32I policy processor (NPP); the I/O path goes through a media
 adapter to the generic flash subsystem (`flash` repository: block-device
 controller, FTL, QSPI NOR / ONFI NAND / RAM back ends).
 
-Design notes: [docs/architecture.md](docs/architecture.md).
+Design notes: [DESIGN.md](DESIGN.md).
 
 ## Blocks
 
