@@ -11,34 +11,17 @@ ECP5 := fpga/ecp5
 include $(RTL_BUILD_DIR)/mk/ecp5.mk
 
 # ---------------------------------------------------------------------------
-# NVMe QSPI FPGA test harnesses (progressive validation)
+# NVMe FPGA test harness
 # Usage:
-#   make docker-nvme-test-ecp5 NVME_TEST=nvme_qspi_jedec_test  — Phase 1: JEDEC ID
-#   make docker-nvme-test-ecp5 NVME_TEST=nvme_qspi_write_test  — Phase 2: Write path
-#   make docker-nvme-test-ecp5 NVME_TEST=nvme_qspi_backend_test — Phase 3: Backend
-#   make docker-nvme-test-ecp5 NVME_TEST=nvme_flash_ctrl_test  — Phase 4: flash_ctrl
-#   make program-nvme-test                                      — Program FPGA
+#   make docker-nvme-test-ecp5      — Full NVMe end-to-end megatest with FTL
+#   make program-nvme-test          — Program FPGA
+# (g6 also listed QSPI bring-up and per-feature harnesses — nvme_qspi_*,
+# nvme_flash_ctrl_test, nvme_regs_test, ... — whose sources had been
+# removed; only nvme_megatest exists.)
 # ---------------------------------------------------------------------------
-NVME_TEST ?= nvme_qspi_jedec_test
+NVME_TEST ?= nvme_megatest
 
-# Phase 1-2: QSPI PHY only
-NVME_TEST_SRCS_nvme_qspi_jedec_test := $(FLASH_DIR)/rtl/qspi_pkg.vhd $(FLASH_DIR)/rtl/qspi_phy.vhd
-NVME_TEST_SRCS_nvme_qspi_write_test := $(FLASH_DIR)/rtl/qspi_pkg.vhd $(FLASH_DIR)/rtl/qspi_phy.vhd
-
-# Phase 3: QSPI Backend
-NVME_TEST_SRCS_nvme_qspi_backend_test := $(FLASH_DIR)/rtl/flash_pkg.vhd \
-    $(FLASH_DIR)/rtl/flash_ftl_pkg.vhd $(FLASH_DIR)/rtl/qspi_pkg.vhd \
-    $(FLASH_DIR)/rtl/qspi_phy.vhd $(FLASH_DIR)/rtl/qspi_backend.vhd
-
-# Phase 4: flash_ctrl + QSPI
-NVME_TEST_SRCS_nvme_flash_ctrl_test := $(FLASH_DIR)/rtl/flash_pkg.vhd \
-    $(FLASH_DIR)/rtl/flash_ftl_pkg.vhd $(FLASH_DIR)/rtl/qspi_pkg.vhd \
-    $(FLASH_DIR)/rtl/onfi/onfi_pkg.vhd $(FLASH_DIR)/rtl/onfi/onfi_phy.vhd \
-    $(FLASH_DIR)/rtl/onfi/onfi_backend.vhd \
-    $(FLASH_DIR)/rtl/qspi_phy.vhd $(FLASH_DIR)/rtl/qspi_backend.vhd \
-    $(FLASH_DIR)/rtl/flash_ctrl.vhd
-
-# Phase 5+: Full NVMe stack
+# Full NVMe stack
 NVME_FULL_SRCS := $(COMMON_DIR)/rtl/safe_numeric_pkg.vhd $(COMMON_DIR)/rtl/axi4_pkg.vhd $(COMMON_DIR)/rtl/axi4lite_pkg.vhd \
     $(COMMON_DIR)/rtl/axi_dma_pkg.vhd $(COMMON_DIR)/rtl/rv32i_base_pkg.vhd \
     $(COMMON_DIR)/rtl/axi_burst_splitter.vhd $(COMMON_DIR)/rtl/dmem_dma_engine.vhd \
@@ -57,12 +40,6 @@ NVME_FULL_SRCS := $(COMMON_DIR)/rtl/safe_numeric_pkg.vhd $(COMMON_DIR)/rtl/axi4_
     rtl/nvme_media_adapter.vhd rtl/nvme_top.vhd \
     $(COMMON_DIR)/rtl/eth_bram_axi_slave.vhd
 
-NVME_TEST_SRCS_nvme_regs_test := $(NVME_FULL_SRCS)
-NVME_TEST_SRCS_nvme_admin_test := $(NVME_FULL_SRCS)
-NVME_TEST_SRCS_nvme_io_test := $(NVME_FULL_SRCS)
-NVME_TEST_SRCS_nvme_prp_test := $(NVME_FULL_SRCS)
-NVME_TEST_SRCS_nvme_msix_test := $(NVME_FULL_SRCS)
-NVME_TEST_SRCS_nvme_error_test := $(NVME_FULL_SRCS)
 NVME_TEST_SRCS_nvme_megatest := $(NVME_FULL_SRCS)
 
 NVME_TEST_SRCS = $(NVME_TEST_SRCS_$(NVME_TEST)) $(ECP5)/$(NVME_TEST).vhd
