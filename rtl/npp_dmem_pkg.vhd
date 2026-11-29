@@ -11,6 +11,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 use work.nvme_pkg.all;
+use work.pci_nvme_pkg.all;
 
 package npp_dmem_pkg is
 
@@ -53,6 +54,41 @@ package body npp_dmem_pkg is
         mem(base_word + 3) := data(127 downto 96);
     end procedure;
 
+    -- Helper: write one byte at a byte offset from base_word (LE byte lanes)
+    procedure write_byte(
+        variable mem  : inout dmem_t;
+        base_word     : natural;
+        byte_offset   : natural;
+        data          : std_logic_vector(7 downto 0)
+    ) is
+        constant w    : natural := base_word + byte_offset / 4;
+        constant lane : natural := byte_offset mod 4;
+    begin
+        mem(w)(lane * 8 + 7 downto lane * 8) := data;
+    end procedure;
+
+    -- Helper: write an ASCII string into a field of field_len bytes at
+    -- byte_offset, padded with pad (NVMe: spaces for SN/MN/FR, NUL for NQN)
+    procedure write_ascii(
+        variable mem  : inout dmem_t;
+        base_word     : natural;
+        byte_offset   : natural;
+        field_len     : natural;
+        s             : string;
+        pad           : character := ' '
+    ) is
+    begin
+        for i in 0 to field_len - 1 loop
+            if i < s'length then
+                write_byte(mem, base_word, byte_offset + i,
+                           std_logic_vector(to_unsigned(character'pos(s(s'low + i)), 8)));
+            else
+                write_byte(mem, base_word, byte_offset + i,
+                           std_logic_vector(to_unsigned(character'pos(pad), 8)));
+            end if;
+        end loop;
+    end procedure;
+
     function init_npp_dmem(
         lba_data_size_log2 : natural := 9;
         media_sectors      : positive := 2048
@@ -65,20 +101,22 @@ package body npp_dmem_pkg is
         -----------------------------------------------------------------------
         -- IDENT_CTRL (4KB = 256 x 128-bit = 1024 words at 0x0000)
         -----------------------------------------------------------------------
-        -- Bytes 0-15: VID(0x8086) SSVID(0x8086) SN("G6-NVMe-Ctrl    ")
-        write_qword(mem, DMEM_IDENT_CTRL_BASE + 0*4, x"364E2D36470000000000000080868086");
-        -- Bytes 16-31: SN cont + MN ("G6 NVMe")
-        write_qword(mem, DMEM_IDENT_CTRL_BASE + 1*4, x"00000000000000004D764E2065654D76");
-        -- Bytes 32-47: MN cont (all zero)
-        -- Bytes 48-63: MN cont + FR ("1.0.0   ")
-        write_qword(mem, DMEM_IDENT_CTRL_BASE + 3*4, x"00000000312E302E3000000000000000");
-
-        -- rom(4): RAB, MDTS, CNTLID
+        -- rom(4): RAB, MDTS, CNTLID (bytes 72-79; FR bytes 64-71 written below)
         tmp := (others => '0');
         tmp(71 downto 64) := IDENT_CTRL_RAB;
         tmp(111 downto 104) := IDENT_CTRL_MDTS;
         tmp(127 downto 112) := IDENT_CTRL_CNTLID;
         write_qword(mem, DMEM_IDENT_CTRL_BASE + 4*4, tmp);
+
+        -- Bytes 0-1 VID, 2-3 SSVID: same IDs as the PCI config space
+        write_byte(mem, DMEM_IDENT_CTRL_BASE, 0, NVME_VENDOR_ID(7 downto 0));
+        write_byte(mem, DMEM_IDENT_CTRL_BASE, 1, NVME_VENDOR_ID(15 downto 8));
+        write_byte(mem, DMEM_IDENT_CTRL_BASE, 2, NVME_SUBSYS_VENDOR(7 downto 0));
+        write_byte(mem, DMEM_IDENT_CTRL_BASE, 3, NVME_SUBSYS_VENDOR(15 downto 8));
+        -- Bytes 4-23 SN, 24-63 MN, 64-71 FR (ASCII, space padded)
+        write_ascii(mem, DMEM_IDENT_CTRL_BASE, 4, 20, "CT-NVMe-Ctrl");
+        write_ascii(mem, DMEM_IDENT_CTRL_BASE, 24, 40, "CoreTensor NVMe");
+        write_ascii(mem, DMEM_IDENT_CTRL_BASE, 64, 8, "1.0.0");
 
         -- rom(5): VER = NVMe 1.3.0
         tmp := (others => '0');
@@ -103,37 +141,9 @@ package body npp_dmem_pkg is
         tmp(63 downto 32) := IDENT_CTRL_NN;
         write_qword(mem, DMEM_IDENT_CTRL_BASE + 32*4, tmp);
 
-        -- rom(48-49): SUBNQN "nqn.2024-01.com.g6:nvme:1"
-        tmp := (others => '0');
-        tmp(7 downto 0)     := x"6E";  -- 'n'
-        tmp(15 downto 8)    := x"71";  -- 'q'
-        tmp(23 downto 16)   := x"6E";  -- 'n'
-        tmp(31 downto 24)   := x"2E";  -- '.'
-        tmp(39 downto 32)   := x"32";  -- '2'
-        tmp(47 downto 40)   := x"30";  -- '0'
-        tmp(55 downto 48)   := x"32";  -- '2'
-        tmp(63 downto 56)   := x"34";  -- '4'
-        tmp(71 downto 64)   := x"2D";  -- '-'
-        tmp(79 downto 72)   := x"30";  -- '0'
-        tmp(87 downto 80)   := x"31";  -- '1'
-        tmp(95 downto 88)   := x"2E";  -- '.'
-        tmp(103 downto 96)  := x"63";  -- 'c'
-        tmp(111 downto 104) := x"6F";  -- 'o'
-        tmp(119 downto 112) := x"6D";  -- 'm'
-        tmp(127 downto 120) := x"2E";  -- '.'
-        write_qword(mem, DMEM_IDENT_CTRL_BASE + 48*4, tmp);
-
-        tmp := (others => '0');
-        tmp(7 downto 0)   := x"67";  -- 'g'
-        tmp(15 downto 8)  := x"36";  -- '6'
-        tmp(23 downto 16) := x"3A";  -- ':'
-        tmp(31 downto 24) := x"6E";  -- 'n'
-        tmp(39 downto 32) := x"76";  -- 'v'
-        tmp(47 downto 40) := x"6D";  -- 'm'
-        tmp(55 downto 48) := x"65";  -- 'e'
-        tmp(63 downto 56) := x"3A";  -- ':'
-        tmp(71 downto 64) := x"31";  -- '1'
-        write_qword(mem, DMEM_IDENT_CTRL_BASE + 49*4, tmp);
+        -- Bytes 768-1023: SUBNQN (ASCII, NUL padded)
+        write_ascii(mem, DMEM_IDENT_CTRL_BASE, 768, 256,
+                    "nqn.2026-11.com.coretensor:nvme:1", NUL);
 
         -- rom(128): PSD0
         tmp := (others => '0');
@@ -156,7 +166,7 @@ package body npp_dmem_pkg is
         write_qword(mem, DMEM_IDENT_NS_BASE + 1*4, tmp);
         -- EUI64
         tmp := (others => '0');
-        tmp(127 downto 64) := x"4736000000000001";
+        tmp(127 downto 64) := x"4354000000000001";  -- "CT" + 1
         write_qword(mem, DMEM_IDENT_NS_BASE + 7*4, tmp);
         -- NLBAF, LBAF0 (use lba_data_size_log2 for LBADS)
         tmp := (others => '0');

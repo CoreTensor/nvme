@@ -134,7 +134,7 @@ begin
     ---------------------------------------------------------------------------
     u_dut : entity work.nvme_top
         generic map (
-            MEDIA_SECTORS => 2048
+            MEDIA_SECTORS => 512
         )
         port map (
             clk             => clk,
