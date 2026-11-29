@@ -484,6 +484,27 @@ begin
               "SUBNQN[2] = 'n'");
         check(host_mem(addr_to_idx(unsigned(IDENT_PRP1)) + 48)(31 downto 24) = x"2E",
               "SUBNQN[3] = '.'");
+        -- SUBNQN bytes 772-775 = "2026" (nqn.2026-11.com.coretensor:...)
+        check(host_mem(addr_to_idx(unsigned(IDENT_PRP1)) + 48)(63 downto 32) = x"36323032",
+              "SUBNQN[4..7] = '2026'");
+        -- SUBNQN bytes 784-787 = "core" (after 'nqn.2026-11.com.')
+        check(host_mem(addr_to_idx(unsigned(IDENT_PRP1)) + 49)(31 downto 0) = x"65726F63",
+              "SUBNQN[16..19] = 'core'");
+
+        -- Verify VID / SSVID (bytes 0-3) = 0x1234 / 0x1234 (pci_nvme_pkg)
+        check(host_mem(addr_to_idx(unsigned(IDENT_PRP1)) + 0)(31 downto 0) = x"12341234",
+              "VID/SSVID = 0x1234/0x1234");
+        -- Verify SN (bytes 4-23) starts "CT-N", padded with spaces
+        check(host_mem(addr_to_idx(unsigned(IDENT_PRP1)) + 0)(63 downto 32) = x"4E2D5443",
+              "SN[0..3] = 'CT-N'");
+        check(host_mem(addr_to_idx(unsigned(IDENT_PRP1)) + 1)(63 downto 56) = x"20",
+              "SN[19] = ' '");
+        -- Verify MN (bytes 24-63) starts "Core"
+        check(host_mem(addr_to_idx(unsigned(IDENT_PRP1)) + 1)(95 downto 64) = x"65726F43",
+              "MN[0..3] = 'Core'");
+        -- Verify FR (bytes 64-71) = "1.0.0   "
+        check(host_mem(addr_to_idx(unsigned(IDENT_PRP1)) + 4)(63 downto 0) = x"202020302E302E31",
+              "FR = '1.0.0   '");
 
         -- Verify PSD0 max power (bytes 2048-2049) = 2500: rom(128), bits 15:0
         check(host_mem(addr_to_idx(unsigned(IDENT_PRP1)) + 128)(15 downto 0) = x"09C4",
@@ -501,9 +522,9 @@ begin
         check(cqe_status(14 downto 12) = "000", "Identify Namespace SUCCESS");
         wait for CLK_PERIOD * 100;
 
-        -- Verify EUI64 (bytes 120-127) = 0x4736000000000001: rom(7), bits 127:64
-        check(host_mem(addr_to_idx(unsigned(IDENT_PRP1)) + 7)(127 downto 64) = x"4736000000000001",
-              "EUI64 = 0x4736000000000001");
+        -- Verify EUI64 (bytes 120-127) = 0x4354000000000001: rom(7), bits 127:64
+        check(host_mem(addr_to_idx(unsigned(IDENT_PRP1)) + 7)(127 downto 64) = x"4354000000000001",
+              "EUI64 = 0x4354000000000001");
         report "  Identify Namespace EUI64: PASSED" severity note;
 
         -----------------------------------------------------------------------
