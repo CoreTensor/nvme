@@ -39,6 +39,14 @@ Design notes: [docs/architecture.md](docs/architecture.md).
 with `$(NVME_DIR)`). Dependencies: `common` (AXI, DMA, MSI-X,
 `pci_cfg_msix`, `rv32i_base_pkg`) and `flash` (`FLASH_PKGS`, `FLASH_SRCS`).
 
+### Device identity
+
+Identify Controller reports VID/SSVID 0x1234 (the QEMU/test placeholder,
+same as the PCI config space in `pci_nvme_pkg`; replace with a PCI-SIG
+vendor ID for products), SN `CT-NVMe-Ctrl`, MN `CoreTensor NVMe`, FR
+`1.0.0` and SUBNQN `nqn.2026-11.com.coretensor:nvme:1`; the namespace
+EUI-64 is 0x4354000000000001. Values are set in `rtl/npp_dmem_pkg.vhd`.
+
 ## Quick start
 
 ```sh
@@ -52,10 +60,9 @@ make unit-test MODULE=nvme_io
 Live dependency checkouts:
 `make check RTL_BUILD=../rtl-build COMMON=../common FLASH=../flash`.
 
-FPGA (ECP5-5G EVN, Docker): `make docker-nvme-test-ecp5 NVME_TEST=<harness>`,
-then `make program-nvme-test`. QSPI bring-up harness names (phases 1–4) and
-the full-stack names are listed in `fpga/ecp5/ecp5.mk`; only
-`nvme_megatest.vhd` is present in this repository.
+FPGA (ECP5-5G EVN, Docker): `make docker-nvme-test-ecp5`,
+then `make program-nvme-test` (harness: `nvme_megatest`, full NVMe stack with
+FTL on the board's SPI NOR flash).
 
 ## Tests
 
