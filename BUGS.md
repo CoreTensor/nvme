@@ -25,6 +25,16 @@ records the fix.
   sectors the flash/FTL (and the RAM back end) is 8x `MEDIA_SECTORS`. The
   formula is exact only when page size equals sector size (as in
   `fpga/ecp5/nvme_megatest.vhd`).
+- **A full completion queue can be overwritten:** `rtl/nvme_queue_mgr.vhd:262–264`
+  records the host's CQ head doorbell, but `rtl/nvme_cpl_writer.vhd:36–41` only
+  receives the device tail and phase. In `ST_LOOKUP` and `ST_DMA_REQ` it
+  proceeds without checking for space, so a stalled host can lose unread
+  CQEs when the producer wraps.
+- **Interrupt can precede visibility of its CQE:** `rtl/nvme_cpl_writer.vhd:207–245`
+  advances through `ST_UPDATE` to `ST_IRQ` after handing off CQE data.
+  It has no DMA write-response input. The shared DMA arbiter can still have
+  the CQE write pending while `rtl/nvme_top.vhd:1384–1444` sends the interrupt on a
+  separate AXI4-Lite master, so delivery order depends on the fabric.
 - **MSI-X above 4 GB:** `rtl/nvme_top.vhd:1433-1434` drives
   `msi_axi_awaddr(63 downto 32)` to zero; `msix_engine` (common) has a 32-bit
   AXI4-Lite address, so the Message Upper Address that the host writes to the
